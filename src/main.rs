@@ -1,164 +1,106 @@
-//! SigmaOS-system-performance-profiling — CLI over the persistent profiling store.
-//!
-//! Commands:
-//!   profiling add <id> <name> [kind] [detail]
-//!   profiling list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
-//!
-//! Store location: `--store PATH`, `$SIGMAOS_SYSTEM_PERFORMANCE_PROFILING_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/system-performance-profiling.db`.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! sigmaos-system-perf — cumulative resource profiler.
 
-use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
-
-use system_performance_profiling::{Event, Profiling, SystemPerformanceProfiling};
-
-fn fail(msg: impl std::fmt::Display) -> ExitCode {
-    eprintln!("sigmaos-system-performance-profiling: {msg}");
-    ExitCode::FAILURE
-}
+use std::thread::sleep;
+use std::time::Duration;
+use system_performance_profiling as lib;
 
 fn usage() -> ! {
-    eprintln!(
-        "usage: sigmaos-system-performance-profiling [--store PATH] <command>\n\
-         \n\
-         commands:\n\
-         \x20 profiling add <id> <name> [kind] [detail]\n\
-         \x20 profiling list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
-    );
+    eprintln!("usage: sigmaos-system-perf <cmd> [args]");
+    eprintln!("  system              system-wide counters");
+    eprintln!("  top <metric> [n]    top processes by metric (cpu|io|ctx|mem|faults)");
+    eprintln!("  delta <secs> <metric>  rate over interval");
     std::process::exit(2);
 }
 
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_SYSTEM_PERFORMANCE_PROFILING_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/system-performance-profiling.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME").ok().map(|h| {
-                PathBuf::from(h).join(".local/state/sigmaos/system-performance-profiling.db")
-            })
-        })
-        .unwrap_or_else(|| PathBuf::from("system-performance-profiling.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
+fn metric(s: &str) -> Option<lib::Metric> {
+    match s {
+        "cpu" => Some(lib::Metric::Cpu),
+        "io" => Some(lib::Metric::Io),
+        "ctx" => Some(lib::Metric::ContextSwitches),
+        "mem" => Some(lib::Metric::Memory),
+        "faults" => Some(lib::Metric::Faults),
+        _ => None,
     }
-    Ok((path, rest))
 }
 
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+fn mib(kb: u64) -> f64 {
+    kb as f64 / 1024.0
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "-h") {
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() < 2 {
         usage();
     }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
-    };
-    let mut store = match SystemPerformanceProfiling::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
-
-    let mut dirty = false;
-    match cmd {
-        "profiling" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_profiling(Profiling {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
-                }
+    match args[1].as_str() {
+        "system" => match lib::system_profile() {
+            Some(s) => {
+                println!("ctxt_switches:  {}", s.ctxt_switches);
+                println!("processes:      {}", s.processes_forked);
+                println!("procs_running:  {}", s.procs_running);
+                println!("procs_blocked:  {}", s.procs_blocked);
+                ExitCode::SUCCESS
             }
-            Some("list") => {
-                for it in store.profilings() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
-                }
-            }
-            _ => usage(),
+            None => ExitCode::FAILURE,
         },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
-                }
+        "top" if args.len() >= 3 => {
+            let m = match metric(&args[2]) {
+                Some(m) => m,
+                None => usage(),
+            };
+            let n: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(10);
+            let profiles = lib::scan_profiles();
+            println!("{} processes, ranking by {}", profiles.len(), m.name());
+            println!(
+                "{:>7} {:>16} {:>10} {:>8} COMM",
+                "PID",
+                m.name(),
+                "RSS_MB",
+                "THREADS"
+            );
+            for p in lib::rank(&profiles, m, n) {
+                println!(
+                    "{:>7} {:>16} {:>10.1} {:>8} {}",
+                    p.pid,
+                    m.value(p),
+                    mib(p.rss_kb),
+                    p.threads,
+                    p.comm
+                );
             }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
-                }
+            ExitCode::SUCCESS
+        }
+        "delta" if args.len() >= 4 => {
+            let secs: u64 = args[2].parse().unwrap_or_else(|_| usage());
+            let m = match metric(&args[3]) {
+                Some(m) => m,
+                None => usage(),
+            };
+            let a = lib::scan_profiles();
+            sleep(Duration::from_secs(secs));
+            let b = lib::scan_profiles();
+            let d = lib::deltas(&a, &b);
+            let mut rows: Vec<(u32, u64)> = d
+                .iter()
+                .map(|(pid, cpu, io, ctx)| {
+                    let val = match m {
+                        lib::Metric::Cpu => *cpu,
+                        lib::Metric::Io => *io,
+                        lib::Metric::ContextSwitches => *ctx,
+                        _ => 0,
+                    };
+                    (*pid, val)
+                })
+                .collect();
+            rows.sort_by_key(|r| std::cmp::Reverse(r.1));
+            println!("deltas over {secs}s by {}:", m.name());
+            for (pid, v) in rows.iter().take(15) {
+                println!("  pid {pid}: {v}");
             }
-            _ => usage(),
-        },
-        "stats" => {
-            println!("profilings: {}", store.profiling_count());
-            println!("events: {}", store.event_count());
+            ExitCode::SUCCESS
         }
         _ => usage(),
     }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
-        }
-    }
-    ExitCode::SUCCESS
 }
