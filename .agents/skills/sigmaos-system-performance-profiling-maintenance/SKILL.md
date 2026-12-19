@@ -1,6 +1,6 @@
 ---
 name: sigmaos-system-performance-profiling-maintenance
-description: Maintain SigmaOS-system-performance-profiling (system): System Performance Profiling
+description: "Maintain SigmaOS-system-performance-profiling (system): System Performance Profiling"
 ---
 
 # SigmaOS-system-performance-profiling Maintenance & Parity Skill
