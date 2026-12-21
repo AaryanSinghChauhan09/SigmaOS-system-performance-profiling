@@ -7,7 +7,7 @@ description = "System Performance Profiling"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-system-performance-profiling"]
 depends_on = []
 
 [maturity]
