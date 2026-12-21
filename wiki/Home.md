@@ -4,7 +4,7 @@ System Performance Profiling
 
 ## Overview
 
-`SigmaOS-system-performance-profiling` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-system-performance-profiling` — System Performance Profiling. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
