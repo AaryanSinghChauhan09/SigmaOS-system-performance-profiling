@@ -4,7 +4,7 @@ System Performance Profiling
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-system-performance-profiling`
 - **Maturity:** Implemented
 - **Language:** rust
 
