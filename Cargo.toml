@@ -3,7 +3,7 @@ name = "SigmaOS-system-performance-profiling"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS system-performance-profiling component - observability"
+description = "Cumulative resource profiling."
 
 [lib]
 name = "system_performance_profiling"
