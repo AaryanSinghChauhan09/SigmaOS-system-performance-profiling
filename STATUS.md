@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** System Performance Profiling
+- **Description:** Cumulative resource profiling.
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-system-performance-profiling` · Version `0.1.0` · Kind `observability` · Category `Observability`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

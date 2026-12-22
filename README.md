@@ -1,6 +1,6 @@
 # SigmaOS-system-performance-profiling
 
-- **Description:** System Performance Profiling
+- **Description:** Cumulative resource profiling.
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~458 non-empty LOC
 - **Tests:** `tests/` present

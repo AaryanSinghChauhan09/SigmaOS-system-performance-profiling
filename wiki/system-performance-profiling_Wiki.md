@@ -1,6 +1,6 @@
 # SigmaOS-system-performance-profiling Component Wiki
 
-System Performance Profiling
+Cumulative resource profiling.
 
 ## Component contract
 

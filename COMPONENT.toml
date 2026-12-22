@@ -3,7 +3,7 @@ name = "SigmaOS-system-performance-profiling"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "System Performance Profiling"
+description = "Cumulative resource profiling."
 upstream = []
 
 [contract]
