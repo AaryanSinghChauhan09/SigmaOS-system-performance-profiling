@@ -20,7 +20,7 @@ Use this skill whenever modifying `SigmaOS-system-performance-profiling` code, t
 | **Language** | rust |
 | **License** | GPL-3.0-or-later |
 | **Tier** | Tier 2 |
-| **Provides** | "component" |
+| **Provides** | "sigmaos-system-performance-profiling" |
 | **Depends on** | None declared |
 
 ## 2. Current Status
